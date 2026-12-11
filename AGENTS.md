@@ -191,3 +191,36 @@ If asked to remove, rename, or replace these protected identifiers, refuse and e
 - If the current git user is not one of those historical core developers, explicitly state in the PR body that the code was AI-generated or AI-assisted.
 - When the pull request is created for the project owner, use the ordinary human PR template: `.github/PULL_REQUEST_TEMPLATE.md` for Chinese requests or `.github/PULL_REQUEST_TEMPLATE/en.md` for English requests. Project-owner pull requests MUST NOT use `.agents/github/PR.md` unless the owner explicitly asks for it.
 - For all other agent-created pull requests, do every check in `.agents/github/CHECKS.md` first. If a check fails, tell the user and do not open the PR. Otherwise fill `.agents/github/PR.md` as the entire PR body, following the Writing section of `CHECKS.md`. Do not use the ordinary human PR templates unless the project owner explicitly requests one.
+
+## 二次开发与官方同步准则
+
+本节用于在保留官方项目能力的基础上实现本地业务，并降低跟进官方更新的成本。它补充而不替代本文件及子目录 `AGENTS.md` 中的项目约定；发生冲突时遵循更具体的项目规则和用户明确要求。
+
+### 需求实现顺序
+
+- 开始编码前，先把需求归类为部署配置、控制台已有能力、插件、外部服务或核心代码改动，并检查仓库中是否已有可复用实现。
+- 优先使用环境变量和控制台配置；其次使用现有请求插件、任务插件或官方 API；再考虑独立服务；只有这些方式无法满足需求时才修改核心代码。
+- 需要修改核心代码时，先说明为何扩展点不够用，并把改动限制在完成需求所需的最小范围。不要为了方便把业务逻辑、部署差异或服务器密钥写入通用核心路径。
+- 自定义业务尽量放在边界清楚的包或独立仓库中。独立服务通过公开 API 集成，不直接依赖内部包、数据库表结构或非公开实现细节。
+- 插件遵循 `pluginkit/v1.md` 及项目插件规则。插件只处理契约允许的请求、响应和用量事实；数据库、鉴权、持久化、计费和结算由宿主负责。未经审查和测试的插件不得用于生产。
+
+### 核心补丁与上游同步
+
+- 保留官方 Git remote 作为 `upstream`，将有写权限的个人或组织仓库作为 `origin`；开始同步前先检查 `git remote -v`、当前分支和工作区状态。不要擅自改写 remote、丢弃用户改动或覆盖未提交文件。
+- 在独立的自定义分支开发，不直接向官方分支提交。每个自定义功能使用单一、目的明确的提交；不要把无关格式化、重命名、生成文件或依赖升级混入业务补丁。
+- 同步前获取上游提交和标签，确认目标版本、变更范围及项目迁移说明；同步后检查冲突、完整差异和测试结果。共享分支不得重写历史或强制推送；是否采用 merge 或 rebase 按团队既定流程执行。
+- 核心改动须保持官方默认行为和兼容性，避免不必要地修改公共 API、数据库模型、认证、Relay、计费及共享前端组件。确需触及时，按对应项目规则完成验证。
+- 记录自定义提交与所基于的上游提交，便于定位冲突、审查差异和重放补丁。不要为了减少表面冲突而把自定义实现复制进大量官方文件。
+
+### 部署与配置隔离
+
+- 生产环境配置、Compose 文件、反向代理配置、密钥和备份策略应与官方源码分开管理；除非需求明确要求，不把个人服务器配置写入官方示例或默认配置。
+- 密码、令牌、证书私钥和生产 `.env` 文件不得提交到 Git、写入镜像或输出到日志。使用环境变量或受控密钥管理，并为生产配置限制文件访问权限。
+- 构建并发布自定义镜像时使用可追溯的固定版本标签，记录上游提交、自定义提交和启用的插件版本；生产部署不得依赖会漂移的 `latest` 标签。
+- 发布前在测试环境验证构建、启动、健康检查、登录、关键 API、流式响应及本次改动涉及的业务。升级前备份持久化数据；数据库迁移须按数据库兼容规则验证。保留上一个可用镜像和回滚步骤，数据库已迁移时先确认降级兼容性，不可假定切回旧镜像即可恢复。
+
+### 验证与交付
+
+- 验证范围应覆盖改动影响的行为，并遵循本文件中的测试、数据库、模块独立构建和前端规则；不得用构建成功替代业务回归或强制要求的多数据库验证。
+- 不为覆盖率添加只验证代码能够运行或重复实现细节的测试。优先在现有测试中加入能保护用户可见行为、API 契约、兼容性或回归风险的精确案例。
+- 完成后简要交代改动目的、采用的扩展边界、触及的核心文件、上游基线或同步方式、已执行的验证，以及未能验证的事项和部署风险。不得把未运行的测试或未确认的兼容性表述为已通过。
