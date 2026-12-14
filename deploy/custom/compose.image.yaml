@@ -1,0 +1,4 @@
+# Layer this after the existing server's Compose files to keep its project and data.
+services:
+  new-api:
+    image: ${NEW_API_IMAGE:?Set NEW_API_IMAGE to your custom image digest}

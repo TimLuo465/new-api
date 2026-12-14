@@ -10,3 +10,13 @@ docs
 /web/node_modules
 /web/dist
 !THIRD-PARTY-LICENSES.md
+
+# Local credentials and deployment state must never enter a build context.
+.env
+.env.*
+**/.env
+**/.env.*
+deploy/custom
+data
+logs
+backups
